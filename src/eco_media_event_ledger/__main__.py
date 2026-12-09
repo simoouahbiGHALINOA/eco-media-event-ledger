@@ -1,24 +1,35 @@
-"""Run a synthetic publication ledger example."""
+"""Append a sample media lifecycle event and verify the ledger."""
 
-import gc
-import os
-from tempfile import mkstemp
+import argparse
+import json
+import uuid
+from datetime import UTC, datetime
 
-from . import EcoMediaEventLedgerStore
+from . import MediaEvent, MediaEventLedger
 
 
 def main() -> None:
-    descriptor, database = mkstemp(suffix=".sqlite")
-    os.close(descriptor)
-    try:
-        store = EcoMediaEventLedgerStore(database)
-        record = store.append({"kind": "publication", "status": "active"})
-        print(record)
-        print(f"verified={store.verify()}")
-    finally:
-        gc.collect()
-        if os.path.exists(database):
-            os.unlink(database)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db", default="media-events.sqlite", help="SQLite database path")
+    parser.add_argument("--asset", default="demo-film", help="asset identifier")
+    args = parser.parse_args()
+
+    ledger = MediaEventLedger(args.db)
+    entry = ledger.append(
+        MediaEvent(
+            event_id=f"demo-{uuid.uuid4()}",
+            asset_id=args.asset,
+            event_type="asset_ingested",
+            occurred_at=datetime.now(UTC).isoformat(),
+            actor="demo-cli",
+            payload={"source": "local sample", "format": "video"},
+        )
+    )
+    print(json.dumps(
+        {"sequence": entry.sequence, "event_id": entry.event.event_id,
+         "digest": entry.digest, "verified": ledger.verify()},
+        indent=2,
+    ))
 
 
 if __name__ == "__main__":

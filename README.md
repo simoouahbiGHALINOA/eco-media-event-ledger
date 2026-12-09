@@ -1,35 +1,35 @@
 # eco-media-event-ledger
 
-A durable event-ledger service using append-only records and deterministic integrity verification.
+An append-only SQLite event ledger for media assets and their production lifecycle. Every validated
+event is assigned a sequence number and linked to its predecessor with a SHA-256 digest.
 
-## Domain
+## Install and run
 
-This repository implements media production behavior around assets and publication records.
-
-## Run
+Requires Python 3.11 or newer.
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\python -m pip install -e '.[dev]'
-.venv\Scripts\python -m eco_media_event_ledger
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m eco_media_event_ledger --db media.sqlite --asset film-42
 ```
 
-## Architecture
+The CLI appends a sample ingest event and verifies the complete ledger. Library users construct a
+`MediaEvent` with a unique event ID, asset ID, supported lifecycle event type, timezone-aware ISO
+8601 timestamp, actor, and JSON-object payload, then call `MediaEventLedger.append(event)`.
+`events(asset_id=...)` reads entries in global sequence order; `verify()` checks SQLite integrity,
+sequence continuity, event validity, and the complete digest chain.
 
-- SQLite persistence
-- Explicit domain validation
-- Deterministic integrity or ranking logic
-- CLI entry point
-- Unit tests
-- GitHub Actions CI
+Supported event types are `asset_created`, `asset_ingested`, `metadata_updated`, `review_requested`,
+`approved`, `published`, and `archived`. The database prevents updates and deletions at the SQL
+level; duplicate event IDs are rejected.
 
-## Tests
+## Development
 
 ```powershell
-.venv\Scripts\python -m unittest discover -s tests -v
+python -m unittest discover -s tests -v
 ruff check .
+python -m compileall -q src tests
+python -m pip wheel --no-deps . -w dist
 ```
 
-## Scope
-
-The local service is complete for offline use. External integrations, distributed coordination, and production hosting are deliberately out of scope.
+See [architecture](docs/architecture.md) for validation, persistence, and integrity guarantees.
