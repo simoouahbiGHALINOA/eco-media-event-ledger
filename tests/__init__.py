@@ -1,1 +1,0 @@
-"""Media event ledger tests."""
